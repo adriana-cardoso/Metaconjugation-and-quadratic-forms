@@ -1,0 +1,101 @@
+/*---------------------------------------------------------------------------------------*/
+/*                                   Orders L7 and H7                                    */
+/* --------------------------------------------------------------------------------------*/
+
+/* Representation of a H_7 - quaternion as a matrix, its conjugate, and its norm. */
+ 
+quat7(a,b,c,d)=[a,-b-d,-2*c,-2*d;b,a+c,-2*d,2*c;c,d,a+c,-b;d,-c,b+d,a];
+  
+q7conj(a)=quat7(a[1,1]+a[3,1],-a[2,1],-a[3,1],-a[4,1]);
+ 
+q7norm(a)=(a*q7conj(a))[1,1];
+
+/* Given any quaternion in matrix form, returns its coordinates in the respective basis. */
+
+quatbr(q)=[q[1,1],q[2,1],q[3,1],q[4,1]]; 
+
+/* Returns True (1) if q is in H7 or in L7, respectively, and False (0) otherwise. */
+
+isH7(q)={
+	for(i=1,4, if(type(q[i,1])!="t_INT", return(0)));
+	return(1);
+};
+
+isL7(q)=(isH7(q) && q[3,1]%2==0 && q[4,1]%2==0);
+
+/* List of all representations of m as the norm form of H7. */
+
+repH7(m)={
+  local(n,a,b,c,d,L);
+  L=List([]);
+  n=4*m;
+  for(d=-sqrtint(floor(n/7)),sqrtint(floor(n/7)),
+      for(c=-sqrtint(floor(n/7)),sqrtint(floor(n/7)), 
+         for(b=floor((-sqrtint(n)-d)/2 ),(sqrtint(n)-d)/2,
+             for(a=floor((-sqrtint(n)-c)/2), (sqrtint(n)-c)/2,
+                 if( n==7*d^2+7*c^2+(2*b+d)^2+(2*a+c)^2, listput(~L,quat7(a,b,c,d)))))));
+  return(L);
+};
+
+/* Checks if r1 and r2 are Left (or Right) associates, returns True (1) they are associated and False (0) otherwise. */
+
+AssocL(r1,r2)={
+	if(r1==r2 || -r1==r2 || quat7(0,1,0,0)*r1==r2 || quat7(0,-1,0,0)*r1==r2, return(1));
+	return(0);
+};
+
+AssocR(r1,r2)={
+	if(r1==r2 || -r1==r2 || r1*quat7(0,1,0,0)==r2 || r1*quat7(0,-1,0,0)==r2, return(1));
+	return(0);
+};
+
+/* Returns a list of all quaternions of norm n in H7, up to left associates */
+
+QuatH7LAssoc(n)={ 
+	local(L,i,j);
+	i=1;
+   	L=repH7(n);
+   	listsort(~L,1);
+   	while( i <= length(L), 
+        	j=i+1; 
+        	while(j <= length(L),            
+              		if(AssocL(L[i],L[j]), listpop(~L,i); j=i+1, j++) 
+        	);
+        	i++;
+   	);
+   	return(L)
+};
+
+/*--------------------------------------------------------------------------------------*/
+/*                                 Metaconjugation                                      */
+/* -------------------------------------------------------------------------------------*/
+
+/* For given quaternion q and a positive integer n, checks if there exists a pair (sigma, tau) of
+quaternions of norm n such that sigma*q*tau^(-1) is in L7. If they exists returns True (1) , otherwise returns False (0) */
+
+metaconjugation7(q,n)={
+	local(L, aux);
+	L= QuatH7LAssoc(n);
+	foreach(L, S, 
+		foreach(L, T, 
+			aux=S*q*(T^(-1));
+			if(isL7(aux), return(1));
+		);
+	);
+	return(0);
+};
+
+/* Tests if, for all quaternion of the form a + (2b+1)i + (2c+1)omega + (2d)i omega , with coefficients between 0 and 11, with norm not multiple of 3, there exists a pair (sigma, tau) of quaternions of norm 6 such that sigma*q* tau^(-1) is in L7. If it does not find any, will print the respective coefficients [a, b, c, d]. */
+
+testMod12()={
+	local(a,b,c,d,q);
+	forvec(X=[[0,11],[0,11],[0,11],[0,11]],
+		[a,b,c,d]=X;
+		q=quat7(a,2*b+1,2*c+1,2*d);
+		if(q7norm(q)%3==0, next());
+		if(!metaconjugation7(q,6), 
+			print("FAILS FOR " , X)
+		);
+	);
+	return(1);
+};

@@ -1,0 +1,104 @@
+/*---------------------------------------------------------------------------------------*/
+/*                                  Orders L5 and H5                                     */
+/* --------------------------------------------------------------------------------------*/
+
+/* Representation of a H5-quaternion as a matrix, its conjugate, and its norm */
+
+quat5(a,b,c,d)=[a,-b,-2*c-2*d, -b-2*d; b, a+b, b+2*d, b-2*c; c, -d, a+b+c+d, b; d, c+d, -b,a+c+d];
+  
+/* The conjugate of a quaternion and its norm, trace and inner product */
+ 
+q5conj(a)=quat5(a[1,1]+a[2,1]+a[3,1]+a[4,1],-a[2,1],-a[3,1],-a[4,1]);
+ 
+q5norm(a)=(a*q5conj(a))[1,1];
+
+/* Given any quaternion in matrix form returns its coordinates in the respective basis */
+
+quatbr(q)=[q[1,1],q[2,1],q[3,1],q[4,1]]; 
+
+
+/* Returns True (1) if q is in H5 or in L5, respectively, and False (0) otherwise. */
+
+isH5(q)={
+	for(i=1,4, if(type(q[i,1])!="t_INT", return(0)));
+	return(1);
+};
+
+isL5(q)=(isH5(q) && (q[2,1]-q[3,1])%4==0 && q[4,1]%2==0);
+
+
+/* List of all representations of n as the norm form of H5 */
+
+repH5(m)={
+	local(n,a,b,c,d,x,y,L);
+	L=List([]);
+	n=16*m;
+	for(d=floor(-sqrtint(n/5)/2),sqrtint(n/5)/2,
+    		for(x=-sqrtint(n/10),sqrtint(n/10),
+      			for(y=-sqrtint(n/2)-2*d,sqrtint(n/2)-2*d,
+	  			if((x+y)%4!=0, next());
+	  			c=(x+y)/4;
+	  			b=c-x;	
+          			for(a=floor((-sqrtint(n)-2*b-2*c-2*d)/4), (sqrtint(n)-2*d-2*b-2*c)/4,
+        				if(n==(4*a+2*(b+c+d))^2+2*(b+3*c+2*d)^2+5*(2*d)^2+10*(c-b)^2,listput(~L,quat5(a,b,c,d)))
+          			)
+      			)
+      		)
+    	);
+  	return(L);
+};
+
+/* Returns a list of all quaternions of norm n in H5, up to sign. */
+
+PositiveQuater(n)={ 
+   local(L,i,j);
+   i=1;
+   L=repH5(n);
+   listsort(~L,1);
+   while( i <= length(L), 
+        j=i+1; 
+        while(j <= length(L),            
+              if(L[i]==-L[j] , 
+                 listpop(~L,i); j=i+1,
+                 j++) 
+             );
+             i++;
+        );
+   return(L)
+};
+
+/*--------------------------------------------------------------------------------------*/
+/*                                 Metaconjugation                                      */
+/* -------------------------------------------------------------------------------------*/
+
+/* For given quaternion q and positive integer n, checks if there exists a pair (sigma, tau) of quaternions of
+norm n such that sigma*q*tau^(-1) is in L5 . If they exists returns True (1), otherwise returns False (0). */
+
+metaconjugation5(q,n)={
+	local(L, aux);
+	L=PositiveQuater(n);
+	foreach(L, S, 
+		foreach(L, T, 
+			aux=S*q*(T^(-1));
+			if(isL5(aux), return(1));
+		);
+	);
+	return(0);
+};
+
+/* Tests if, for all quaternion of the form a + bv1 + cv2 + dv3, with coefficients between 0 and 15, there exists a pair (sigma, tau) of quaternions of norm 4 such that sigma*q*tau^(-1) is in L5 . If it does not find any , will print the respective coefficients [a, b, c, d]. */
+
+testMod16()={
+	local(a,b,c,d,n);
+	n=0;
+	forvec(X=[[0,15],[0,15],[0,15],[0,15]], 
+		[a,b,c,d]=X;
+		q=quat5(a,b,c,d);
+		if(!metaconjugation5(q,4), 
+			print("FAILS FOR ", X);
+			return(0);
+		);
+	);
+	return(1);
+};
+
